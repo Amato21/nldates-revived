@@ -1,7 +1,7 @@
 // IMPORTANT: This file MUST import setup.ts first to define window.moment
 import './setup';
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import NLDParser from '../src/parser';
 import { DayOfWeek } from '../src/settings';
 import moment from 'moment';
@@ -2180,6 +2180,76 @@ describe('NLDParser', () => {
           expect(moment(result).year()).toBe(2026);
         });
       });
+    });
+  });
+
+  describe('"last <weekday>" with a postposed modifier (regression: French "samedi dernier" resolving to the future)', () => {
+    // Our own regexWeekday/regexWeekdayWithTime only matched the prefix
+    // word order ("last Saturday"): prefix word first, weekday second.
+    // Several of our Romance languages postpose the modifier instead
+    // (French "samedi dernier" = "Saturday" + "dernier", literally "Saturday
+    // last"), which never matched that regex at all -- it silently fell
+    // through to the bare-weekday-only branch, which ignores "dernier"
+    // entirely and returns the *next* Saturday instead of the previous one,
+    // the exact opposite of what "last Saturday" means. Fixed by adding a
+    // mirror regexWeekdaySuffix/regexWeekdayWithTimeSuffix pair (day-then-
+    // prefix), tried as a fallback when the prefix-order regex doesn't
+    // match -- the same prefix-or-suffix pattern already used for
+    // "this/next/last week|month|quarter|year" elsewhere in this file.
+    //
+    // Reference date fixed to Sunday 2026-12-13 so "last Saturday" has an
+    // unambiguous expected answer (2026-12-12, the day before) distinct
+    // from "next Saturday" (2026-12-19) -- using the real current date
+    // would make this test's expectations depend on which day it happens
+    // to run.
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2026, 11, 13)); // Sunday, December 13, 2026
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const postposedLanguages = ['fr', 'es', 'it', 'pt'];
+    const alreadyPrefixLanguages = ['en', 'de', 'nl', 'ru', 'uk', 'zh.hant', 'ko'];
+    const phrasesByLanguage: Record<string, string> = {
+      fr: 'Samedi dernier',
+      es: 'Sábado pasado',
+      it: 'Sabato scorso',
+      pt: 'Sábado passado',
+      en: 'Last Saturday',
+      de: 'Letzter Samstag',
+      nl: 'Vorige zaterdag',
+      ru: 'Прошлая суббота',
+      uk: 'Минула субота',
+      'zh.hant': '上星期六',
+      ko: '지난 토요일',
+    };
+
+    [...postposedLanguages, ...alreadyPrefixLanguages].forEach((lang) => {
+      it(`${lang}: "${phrasesByLanguage[lang]}" resolves to the previous Saturday, not the next one`, () => {
+        const singleLangParser = new NLDParser([lang]);
+        const result = singleLangParser.getParsedDate(phrasesByLanguage[lang], weekStartPreference);
+        expect(moment(result).format('YYYY-MM-DD')).toBe('2026-12-12');
+      });
+    });
+
+    it('French: still handles the prefix order for "this" ("ce samedi"), only "dernier"/"prochain" postpose', () => {
+      const singleLangParser = new NLDParser(['fr']);
+      const result = singleLangParser.getParsedDate('Ce samedi', weekStartPreference);
+      // "this Saturday" from a Sunday falls within the already-started week
+      // (locale week start), landing on the 19th, not the 12th -- this
+      // assertion only guards that the prefix-order regex still matches at
+      // all for "ce", not the specific date it resolves to.
+      expect(moment(result).day()).toBe(6); // Saturday, whichever one
+    });
+
+    it('French: the postposed modifier also works combined with an explicit time ("samedi dernier à 15h")', () => {
+      const singleLangParser = new NLDParser(['fr']);
+      const result = singleLangParser.getParsedDate('Samedi dernier à 15h', weekStartPreference);
+      expect(moment(result).format('YYYY-MM-DD HH:mm')).toBe('2026-12-12 15:00');
+      expect(singleLangParser.hasTimeComponent('Samedi dernier à 15h')).toBe(true);
     });
   });
 });

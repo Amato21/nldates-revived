@@ -11,6 +11,8 @@ export interface TimeDetectorDependencies {
   regexRelativeCombined: RegExp;
   regexWeekday: RegExp;
   regexWeekdayWithTime: RegExp;
+  regexWeekdaySuffix?: RegExp;
+  regexWeekdayWithTimeSuffix?: RegExp;
 }
 
 /**
@@ -23,6 +25,8 @@ export class TimeDetector {
   private regexRelativeCombined: RegExp;
   private regexWeekday: RegExp;
   private regexWeekdayWithTime: RegExp;
+  private regexWeekdaySuffix?: RegExp;
+  private regexWeekdayWithTimeSuffix?: RegExp;
 
   constructor(dependencies: TimeDetectorDependencies) {
     this.languages = dependencies.languages;
@@ -31,6 +35,8 @@ export class TimeDetector {
     this.regexRelativeCombined = dependencies.regexRelativeCombined;
     this.regexWeekday = dependencies.regexWeekday;
     this.regexWeekdayWithTime = dependencies.regexWeekdayWithTime;
+    this.regexWeekdaySuffix = dependencies.regexWeekdaySuffix;
+    this.regexWeekdayWithTimeSuffix = dependencies.regexWeekdayWithTimeSuffix;
   }
 
   /**
@@ -80,14 +86,21 @@ export class TimeDetector {
         return false;
     }
 
-    // 4. If it's a specific day with time (Next Monday at 3pm) -> YES
+    // 4. If it's a specific day with time (Next Monday at 3pm, or postposed
+    // "Monday next at 3pm" for languages like French) -> YES
     if (this.regexWeekdayWithTime && this.regexWeekdayWithTime.test(text)) {
       return true;
     }
-    
+    if (this.regexWeekdayWithTimeSuffix && this.regexWeekdayWithTimeSuffix.test(text)) {
+      return true;
+    }
+
     // 5. If it's a specific day without time (Next Monday) or Tomorrow -> NO (Generally we just want the date)
     // If you want time for "Tomorrow", remove the lines below.
     if (this.regexWeekday.test(text)) {
+      return false;
+    }
+    if (this.regexWeekdaySuffix && this.regexWeekdaySuffix.test(text)) {
       return false;
     }
     

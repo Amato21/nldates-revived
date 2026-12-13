@@ -110,6 +110,11 @@ export default class NLDParser {
   regexRelativeCombined: RegExp; // For "in 2 weeks and 3 days"
   regexWeekday: RegExp;
   regexWeekdayWithTime: RegExp; // For "next Monday at 3pm"
+  // Mirror of regexWeekday/regexWeekdayWithTime for languages that postpose
+  // the prefix after the weekday instead of before it (e.g. French "samedi
+  // dernier" = "Saturday" + "dernier" = "last", not "dernier samedi").
+  regexWeekdaySuffix: RegExp;
+  regexWeekdayWithTimeSuffix: RegExp;
   regexWeekdayOnly: RegExp; // For "wednesday" (without prefix)
   regexDateRange: RegExp; // For "from Monday to Friday"
   regexOrdinalOfMonth: RegExp; // For "the 15th of next month"
@@ -171,6 +176,8 @@ export default class NLDParser {
       regexRelativeCombined: this.regexRelativeCombined,
       regexWeekday: this.regexWeekday,
       regexWeekdayWithTime: this.regexWeekdayWithTime,
+      regexWeekdaySuffix: this.regexWeekdaySuffix,
+      regexWeekdayWithTimeSuffix: this.regexWeekdayWithTimeSuffix,
     });
   }
 
@@ -229,6 +236,24 @@ export default class NLDParser {
     // Regex for "next Monday at 3pm" - captures day and time
     this.regexWeekdayWithTime = new RegExp(
       `^\\s*(${prefixPattern})\\s*(${weekdayPattern})\\s+(?:${atPattern})\\s+(.+)$`,
+      'i'
+    );
+
+    // Mirror of the two regexes above for languages that postpose the
+    // prefix after the weekday instead of before it -- e.g. French "samedi
+    // dernier" ("Saturday" + "last"), not "dernier samedi". Several of our
+    // Romance languages (French, Spanish, Italian, Portuguese) work this
+    // way for this specific construction; captures (day, prefix) instead of
+    // (prefix, day). Regression: "samedi dernier" ("last Saturday") was
+    // silently falling through to the bare-weekday-only branch below (which
+    // ignores "dernier" entirely) and resolving to the *next* Saturday
+    // instead of the previous one -- the exact opposite of what it means.
+    this.regexWeekdaySuffix = new RegExp(
+      `^\\s*(${weekdayPattern})\\s*(${prefixPattern})\\s*$`,
+      'i'
+    );
+    this.regexWeekdayWithTimeSuffix = new RegExp(
+      `^\\s*(${weekdayPattern})\\s*(${prefixPattern})\\s+(?:${atPattern})\\s+(.+)$`,
       'i'
     );
 
@@ -788,12 +813,21 @@ export default class NLDParser {
   // LEVEL 3: WEEKDAYS (next friday...)
   // ============================================================
   private tryWeekdays(cleanedText: string): Date | null {
-    // First check "next Monday at 3pm"
-    const weekWithTimeMatch = cleanedText.match(this.regexWeekdayWithTime);
+    // First check "next Monday at 3pm", in either word order -- prefix-then-day
+    // (English "next Monday"), or day-then-prefix for languages that postpose
+    // it (French "lundi prochain"). Tried in this order since the suffix
+    // pattern is the less common one across our supported languages.
+    const weekWithTimePrefixMatch = cleanedText.match(this.regexWeekdayWithTime);
+    const weekWithTimeSuffixMatch = weekWithTimePrefixMatch ? null : cleanedText.match(this.regexWeekdayWithTimeSuffix);
+    const weekWithTimeMatch = weekWithTimePrefixMatch
+      ? { prefix: weekWithTimePrefixMatch[1], dayName: weekWithTimePrefixMatch[2], timePart: weekWithTimePrefixMatch[3] }
+      : weekWithTimeSuffixMatch
+        ? { prefix: weekWithTimeSuffixMatch[2], dayName: weekWithTimeSuffixMatch[1], timePart: weekWithTimeSuffixMatch[3] }
+        : null;
     if (weekWithTimeMatch) {
-      const prefix = weekWithTimeMatch[1].toLowerCase();
-      const dayName = weekWithTimeMatch[2].toLowerCase();
-      const timePart = weekWithTimeMatch[3].trim();
+      const prefix = weekWithTimeMatch.prefix.toLowerCase();
+      const dayName = weekWithTimeMatch.dayName.toLowerCase();
+      const timePart = weekWithTimeMatch.timePart.trim();
 
       const m = moment();
       const dayIndex = this.getDayOfWeekIndex(dayName);
@@ -821,11 +855,18 @@ export default class NLDParser {
       return m.toDate();
     }
 
-    // Then check simple expressions "next Monday"
-    const weekMatch = cleanedText.match(this.regexWeekday);
+    // Then check simple expressions "next Monday", same prefix-or-suffix
+    // word-order handling as above.
+    const weekPrefixMatch = cleanedText.match(this.regexWeekday);
+    const weekSuffixMatch = weekPrefixMatch ? null : cleanedText.match(this.regexWeekdaySuffix);
+    const weekMatch = weekPrefixMatch
+      ? { prefix: weekPrefixMatch[1], dayName: weekPrefixMatch[2] }
+      : weekSuffixMatch
+        ? { prefix: weekSuffixMatch[2], dayName: weekSuffixMatch[1] }
+        : null;
     if (weekMatch) {
-      const prefix = weekMatch[1].toLowerCase();
-      const dayName = weekMatch[2].toLowerCase();
+      const prefix = weekMatch.prefix.toLowerCase();
+      const dayName = weekMatch.dayName.toLowerCase();
 
       const m = moment();
       const dayIndex = this.getDayOfWeekIndex(dayName);
