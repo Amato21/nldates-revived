@@ -2,7 +2,7 @@ const dict = {
   today: "Hoje",
   tomorrow: "Amanhã",
   yesterday: "Ontem",
-  next: "próximo|próxima|seguinte",
+  next: "próximo|próxima|seguinte|que vem",
   last: "último|última|passado|passada",
   this: "este|esta",
   in: "em|daqui a|daqui",

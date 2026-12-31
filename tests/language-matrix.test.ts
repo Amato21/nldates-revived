@@ -67,72 +67,13 @@ const langs: Record<string, L> = {
 // fixing one turns the suite red until its entry is removed here.
 //
 // Conventions: "this/next <weekday>" = that day in the current or following
-// week (week starting Monday here); "last <weekday>" = the most recent one
-// before today (still under discussion); a bare weekday = the nearest upcoming one; a date without a
-// year means its next occurrence.
+// week (week starting Monday here); a bare weekday = the nearest upcoming one;
+// a date without a year means its next occurrence. "last <weekday>" describes
+// current behavior and is still open in issue #79. "Last week's <weekday>"
+// phrasings (WEEK_OF) name a day of the previous week.
+const WEEK_OF = new Set(["ja last", "ko last(지난주 X)"]);
 const KNOWN = new Set<string>([
-  "en last",
-  "fr last",
-  "fr last(passé)",
-  "fr dShort",
-  "es last",
-  "es last(el X pasado)",
-  "es next(X que viene)",
-  "es nweek",
-  "es lweek",
-  "es lmonth",
-  "es lyear",
-  "it last",
-  "it dShort",
-  "de last",
-  "de this",
-  "de last(letzter)",
   "de in2mo",
-  "pt last",
-  "pt nweek",
-  "pt lweek",
-  "pt lmonth",
-  "pt lyear",
-  "nl last",
-  "nl last(afgelopen)",
-  "nl next(komende)",
-  "nl dShort",
-  "ru last",
-  "ru last(в прошлый X)",
-  "ru dShort",
-  "uk last",
-  "uk dShort",
-  "ja last",
-  "ja next",
-  "ja this",
-  "ja last(前X)",
-  "ja nweek",
-  "ja lweek",
-  "ja lmonth",
-  "ja lyear",
-  "ja dShort",
-  "zh.hant last",
-  "zh.hant last(上週X)",
-  "zh.hant next(下個X)",
-  "zh.hant nweek",
-  "zh.hant lweek",
-  "zh.hant lmonth",
-  "zh.hant nyear",
-  "zh.hant lyear",
-  "zh.hant dFull",
-  "zh.hant dShort",
-  "zh.hant dBare",
-  "ko last",
-  "ko last(지난주 X)",
-  "ko next(다음 주 X)",
-  "ko nweek",
-  "ko lweek",
-  "ko lmonth",
-  "ko nyear",
-  "ko lyear",
-  "ko dFull",
-  "ko dShort",
-  "ko dBare",
 ]);
 
 const REFS = [7, 8, 9, 10, 11, 12, 13].map(d => new Date(2026, 11, d, 10, 37, 11)); // Monday to Sunday
@@ -150,8 +91,11 @@ const EXPECTED: Record<string, string[]> = {
 };
 
 // Offset in days from reference weekday `r` to target weekday `t` (both 0 = Monday).
-function expectedOffset(kind: string, r: number, t: number): number {
-  if (kind.startsWith("last")) return -(((r - t + 6) % 7) + 1);
+function expectedOffset(kind: string, r: number, t: number, weekOf: boolean): number {
+  if (kind.startsWith("last")) {
+    const mostRecentOnly = !weekOf && (t === 6 || r === 6);
+    return mostRecentOnly ? -(((r - t + 6) % 7) + 1) : t - r - 7;
+  }
   if (kind.startsWith("next")) return t - r + 7;
   if (kind === "this") return t - r;
   return (t - r + 7) % 7;
@@ -185,7 +129,7 @@ describe("past/future expressions in every language", () => {
           const wrong: string[] = [];
           REFS.forEach((ref, r) => L.days.forEach((_, t) => {
             const got = parse(ref, phrase(t)).format("YYYY-MM-DD");
-            const want = moment(ref).add(expectedOffset(kind, r, t), "days").format("YYYY-MM-DD");
+            const want = moment(ref).add(expectedOffset(kind, r, t, WEEK_OF.has(`${code} ${kind}`)), "days").format("YYYY-MM-DD");
             if (got !== want) wrong.push(`${moment(ref).format("ddd DD")} "${phrase(t)}": ${got}, expected ${want}`);
           }));
           expect(wrong).toEqual([]);

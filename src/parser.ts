@@ -5,6 +5,7 @@ import { TimeDetector } from "./time-detector";
 import { LRUCache } from "./lru-cache";
 import { TranslationCollector } from "./translation-collector";
 import moment from "./window-moment";
+import { LEADING_PARTICLE, applyAliases, matchNativePhrase } from "./native-phrases";
 
 import { DayOfWeek } from "./settings";
 import {
@@ -521,7 +522,8 @@ export default class NLDParser {
    */
   getParsedDate(selectedText: string, weekStartPreference: DayOfWeek): Date {
     // Nettoyer les caractères spéciaux en fin de chaîne (ex: "tomorrow!!!")
-    const cleanedText = selectedText.trim().replace(/[!?.]+$/, '');
+    const rawText = selectedText.trim().replace(/[!?.]+$/, '');
+    const cleanedText = this.normalize(rawText);
     const text = cleanedText.toLowerCase();
 
     // "now"/"today", "X ago", and "in X units" all resolve relative to the
@@ -564,13 +566,14 @@ export default class NLDParser {
     // methods instead of one function that used to run ~570 lines.
     const result =
       this.tryImmediateKeywords(text) ??
+      this.tryNativePhrase(cleanedText, weekStartPreference) ??
       this.tryDateRangeShortcut(cleanedText) ??
       this.tryWeekdays(cleanedText, weekStartPreference) ??
       this.tryOrdinalOfMonth(cleanedText) ??
       this.tryLastDayOfMonth(cleanedText) ??
       this.tryWeekdayOfMonth(cleanedText) ??
       this.tryNextPeriodShortcut(cleanedText) ??
-      this.chronoFallback(selectedText, weekStartPreference);
+      this.chronoFallback(cleanedText === rawText ? selectedText : cleanedText, weekStartPreference);
 
     return this.cacheAndReturn(cacheKey, result);
   }
@@ -816,14 +819,66 @@ export default class NLDParser {
     const m = moment();
     const target = this.getDayOfWeekIndex(dayName);
     if (this.prefixKeywords.last.has(prefix)) {
+      // Sunday is day 0 for moment: "previous week" would skip yesterday's.
+      if (target === 0) return m.subtract(m.day() || 7, "days");
       return m.day(target).subtract(1, "week");
     }
+    const weeks = this.prefixKeywords.next.has(prefix) ? 1 : 0;
+    return this.weekdayInWeek(target, weeks, weekStartPreference);
+  }
+
+  private weekdayInWeek(target: number, weekOffset: number, weekStartPreference: DayOfWeek) {
+    const m = moment();
     const weekStart = weekStartPreference === "locale-default" ? getLocaleWeekStart() : weekStartPreference;
     const startIndex = this.getDayOfWeekIndex(weekStart as string);
-    const weeks = this.prefixKeywords.next.has(prefix) ? 1 : 0;
     const daysIntoWeek = (m.day() - startIndex + 7) % 7;
     const targetInWeek = (target - startIndex + 7) % 7;
-    return m.add(weeks * 7 + targetInWeek - daysIntoWeek, "days");
+    return m.add(weekOffset * 7 + targetInWeek - daysIntoWeek, "days");
+  }
+
+  // Rewrites a phrase into a form the dictionary-built regexes understand.
+  private normalize(text: string): string {
+    const aliased = applyAliases(text, this.languages);
+
+    // A leading article/preposition is only dropped when what follows is a
+    // weekday or period phrase, so other input is left alone.
+    const stripped = aliased.replace(LEADING_PARTICLE, "");
+    const structured = [
+      this.regexWeekday, this.regexWeekdaySuffix, this.regexWeekdayWithTime,
+      this.regexWeekdayWithTimeSuffix, this.regexPeriodPrefix, this.regexPeriodSuffix,
+    ];
+    if (stripped !== aliased && structured.some(r => r.test(stripped))) return stripped;
+
+    return this.expandShortYear(aliased);
+  }
+
+  // "5 novembre 26" -> "5 novembre 2026": several chrono-node locales drop a
+  // two-digit year or read it as the day.
+  private expandShortYear(text: string): string {
+    // Only a time introduced by "at" may follow, so that "15 heures" in
+    // "5 novembre 15 heures" is never taken for the year 2015.
+    const at = this.tc.buildAlternationFor("at");
+    const match = text.match(new RegExp(
+      `^(\\d{1,2}(?:\\.|er|º)?\\s+(?:de\\s+)?\\p{L}{3,}\\.?)(\\s+(?:de\\s+)?)(\\d{2})(,?\\s+(?:${at})\\s+\\d.*)?$`, "iu"));
+    if (!match) return text;
+    const [, dayAndMonth, separator, year, time = ""] = match;
+    const isDayAndMonth = this.chronos.some(c => c.parse(dayAndMonth).some(r =>
+      r.text === dayAndMonth && r.start.isCertain("day") && r.start.isCertain("month")));
+    return isDayAndMonth ? `${dayAndMonth}${separator}20${year}${time}` : text;
+  }
+
+  private tryNativePhrase(text: string, weekStartPreference: DayOfWeek): Date | null {
+    const phrase = matchNativePhrase(text, this.languages);
+    if (!phrase) return null;
+    if (phrase.kind === "weekday") {
+      return this.weekdayInWeek(phrase.dayIndex, phrase.weekOffset, weekStartPreference).toDate();
+    }
+    const today = moment().startOf("day");
+    const date = moment([phrase.year ?? today.year(), phrase.month - 1, phrase.day, 12]);
+    if (!date.isValid()) return null;
+    // Without a year, the next occurrence.
+    if (phrase.year === null && date.isBefore(today)) date.add(1, "year");
+    return date.toDate();
   }
 
   // ============================================================
@@ -1109,9 +1164,10 @@ export default class NLDParser {
       locale,
       forwardDate: true
     } as ParsingOption);
-    // Nothing matched anywhere: this is the final fallback level, so (per
-    // this method's documented contract) fall back to the current date.
-    return chronoResult ?? new Date();
+    // chrono-node has no "last week"-style phrases for several languages.
+    // Nothing matched anywhere: fall back to the current date (documented
+    // contract of getParsedDate).
+    return chronoResult ?? this.tryPeriod(selectedText.trim())?.date.toDate() ?? new Date();
   }
 
   /**
@@ -1359,7 +1415,7 @@ export default class NLDParser {
    * ```
    */
   getParsedPeriod(selectedText: string, weekStartPreference: DayOfWeek): NLDPeriodResult {
-    const cleanedText = selectedText.trim().replace(/[!?.]+$/, '');
+    const cleanedText = this.normalize(selectedText.trim().replace(/[!?.]+$/, ''));
     const periodResult = this.tryPeriod(cleanedText);
     if (periodResult) {
       return { date: periodResult.date.toDate(), granularity: periodResult.granularity };

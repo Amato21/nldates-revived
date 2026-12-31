@@ -4,7 +4,7 @@ const dict = {
   yesterday: "昨天",
   // Formal ("下一個"/"下一个") and short prefix ("下", e.g. "下星期一"/"下周一") forms,
   // covering both Traditional and Simplified script.
-  next: "下一個|下一个|下",
+  next: "下一個|下一个|下|下個|下个",
   // "最後/最后" ("last" in general), "上一個/上一个" ("previous"), and short "上"
   // (e.g. "上星期一"/"上周一").
   last: "最後|最后|上一個|上一个|上",
