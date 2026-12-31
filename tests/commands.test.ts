@@ -6,6 +6,7 @@ import { getParseCommand, getNowCommand, getCurrentDateCommand, getCurrentTimeCo
 import NaturalLanguageDates from '../src/main';
 import { DEFAULT_SETTINGS } from '../src/settings';
 import NLDParser from '../src/parser';
+import { Notice } from 'obsidian';
 import moment from 'moment';
 
 describe('Commands Integration Tests', () => {
@@ -294,6 +295,7 @@ describe('Commands Integration Tests', () => {
 
       expect(mockEditor.setCursor).toHaveBeenCalled();
       expect(mockEditor.replaceSelection).not.toHaveBeenCalled();
+      expect(Notice.instances.at(-1)?.message).toContain('"invalid date" was not recognized');
     });
 
     it('should insert a Markdown link for each date in a range, in link mode', () => {

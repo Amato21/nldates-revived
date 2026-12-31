@@ -10,6 +10,7 @@ const dict = {
 
   notice_fallback_english: "Natural Language Dates: 선택한 언어로 초기화하지 못했습니다. 영어를 대체 언어로 사용합니다.",
   notice_critical_error: "Natural Language Dates: 심각한 오류 - 파서를 초기화하지 못했습니다. Obsidian을 다시 시작해 주세요.",
+  notice_unrecognized_date: "Natural Language Dates: \"%{text}\"을(를) 날짜로 인식하지 못했습니다.",
 
   heading_main: "자연어 날짜",
   heading_parser_settings: "파서 설정",

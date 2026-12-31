@@ -10,6 +10,7 @@ const dict = {
 
   notice_fallback_english: "Natural Language Dates: error al inicializar con los idiomas seleccionados. Se usará el inglés como alternativa.",
   notice_critical_error: "Natural Language Dates: error crítico - no se pudo inicializar el analizador. Por favor, reinicia Obsidian.",
+  notice_unrecognized_date: "Natural Language Dates: No se ha reconocido «%{text}» como una fecha.",
 
   heading_main: "Fechas en lenguaje natural",
   heading_parser_settings: "Configuración del analizador",

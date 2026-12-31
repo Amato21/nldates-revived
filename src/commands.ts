@@ -1,4 +1,4 @@
-import { adjustCursor, getSelectedText, shouldOmitDateForShortRelative, getActiveEditor } from "./utils";
+import { adjustCursor, getSelectedText, shouldOmitDateForShortRelative, getActiveEditor, notifyUnrecognizedDate } from "./utils";
 import NaturalLanguageDates from "./main";
 import t from "./lang/helper";
 import moment from "./window-moment";
@@ -82,7 +82,7 @@ export function getParseCommand(plugin: NaturalLanguageDates, mode: string): voi
   const date = plugin.parseDate(selectedText);
 
   if (!date.moment.isValid()) {
-    // Do nothing
+    notifyUnrecognizedDate(selectedText);
     editor.setCursor({
       line: cursor.line,
       ch: cursor.ch,

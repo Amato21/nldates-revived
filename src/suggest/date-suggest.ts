@@ -9,7 +9,7 @@ import {
 } from "obsidian";
 import type NaturalLanguageDates from "../main";
 import t from "../lang/helper";
-import { generateMarkdownLink, shouldOmitDateForShortRelative, getActiveEditor } from "../utils";
+import { generateMarkdownLink, shouldOmitDateForShortRelative, getActiveEditor, notifyUnrecognizedDate } from "../utils";
 import { logger } from "../logger";
 import moment from "../window-moment";
 
@@ -640,7 +640,12 @@ export default class DateSuggest extends EditorSuggest<string> {
 
     if (this.suggestionIsTime(suggestion)) {
       const timePart = suggestion.substring(this.getTimePrefixLength(suggestion));
-      dateStr = this.plugin.parseTime(timePart).formattedString;
+      const parsedTime = this.plugin.parseTime(timePart);
+      if (!parsedTime.moment.isValid()) {
+        notifyUnrecognizedDate(suggestion);
+        return;
+      }
+      dateStr = parsedTime.formattedString;
       makeIntoLink = false;
     } else {
       // Vérifier d'abord si c'est une plage de dates. Same weekFormat guard
@@ -684,6 +689,10 @@ export default class DateSuggest extends EditorSuggest<string> {
         makeIntoLink = false; // Déjà géré ci-dessus
       } else {
         const parsedResult = this.plugin.parseDate(suggestion);
+        if (!parsedResult.moment.isValid()) {
+          notifyUnrecognizedDate(suggestion);
+          return;
+        }
 
         // --- OPTIMISATION : Omettre la date pour expressions relatives courtes aujourd'hui ---
         const isToday = parsedResult.moment.isSame(moment(), 'day');

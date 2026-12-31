@@ -11,7 +11,7 @@ import {
   getCurrentTimeCommand,
   getNowCommand,
 } from "./commands";
-import { getOrCreateDailyNote, parseTruthy, validateUriParam, validateMomentFormat, getActiveEditor } from "./utils";
+import { getOrCreateDailyNote, parseTruthy, validateUriParam, validateMomentFormat, getActiveEditor, notifyUnrecognizedDate } from "./utils";
 import { DateFormatter } from "./date-formatter";
 import HistoryManager from "./history-manager";
 import ContextAnalyzer from "./context-analyzer";
@@ -581,7 +581,9 @@ export default class NaturalLanguageDates extends Plugin {
     const date = this.parseDate(day);
     const newPane = parseTruthy(params.newPane || "yes");
 
-    if (date.moment.isValid()) {
+    if (!date.moment.isValid()) {
+      notifyUnrecognizedDate(day);
+    } else {
       const dailyNote = await getOrCreateDailyNote(date.moment);
       await workspace.getLeaf(newPane).openFile(dailyNote);
     }

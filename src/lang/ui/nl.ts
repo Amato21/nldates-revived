@@ -10,6 +10,7 @@ const dict = {
 
   notice_fallback_english: "Natural Language Dates: initialisatie met de geselecteerde talen is mislukt. Engels wordt als terugval gebruikt.",
   notice_critical_error: "Natural Language Dates: kritieke fout - initialisatie van de parser is mislukt. Start Obsidian opnieuw.",
+  notice_unrecognized_date: "Natural Language Dates: \"%{text}\" is niet herkend als datum.",
 
   heading_main: "Datums in natuurlijke taal",
   heading_parser_settings: "Parserinstellingen",

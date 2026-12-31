@@ -511,7 +511,7 @@ export default class NLDParser {
    * 
    * @param selectedText - Natural language date string to parse (e.g., "tomorrow", "in 2 days", "next Monday")
    * @param weekStartPreference - Day of week to consider as week start (affects "next week" calculations)
-   * @returns Parsed Date object, or current date if parsing fails
+   * @returns Parsed Date object, or an invalid Date if the text is not recognized
    * 
    * @example
    * ```typescript
@@ -540,6 +540,7 @@ export default class NLDParser {
     const volatileResult =
       (nowWords.includes(text) || todayWords.includes(text) ? new Date() : null) ??
       this.tryPastExpressions(text, cleanedText) ??
+      this.trySignedOffset(cleanedText) ??
       this.tryRelativeCalculation(cleanedText);
     if (volatileResult) return volatileResult;
 
@@ -597,6 +598,16 @@ export default class NLDParser {
       return moment().subtract(1, 'days').toDate();
     }
     return null;
+  }
+
+  // "+15 minutes", "-1 heure": what the "Time:" suggestions offer.
+  private trySignedOffset(text: string): Date | null {
+    const units = this.tc.buildAlternation([...this.timeUnitMap.keys()]);
+    const match = text.match(new RegExp(`^([+-])\\s*(\\d+)\\s*(${units})$`, "i"));
+    if (!match) return null;
+    const unit = this.timeUnitMap.get(match[3].toLowerCase());
+    const amount = Number(match[1] + match[2]);
+    return unit ? moment().add(amount, unit).toDate() : null;
   }
 
   // ============================================================
@@ -814,14 +825,13 @@ export default class NLDParser {
 
   // "this <weekday>" is that day in the current week and "next <weekday>" the
   // one in the following week, with weeks starting on the user's "Week start"
-  // setting (moment's day() alone always counts from Sunday).
+  // setting (moment's day() alone always counts from Sunday). "last <weekday>"
+  // is the most recent one before today.
   private weekdayFromPrefix(prefix: string, dayName: string, weekStartPreference: DayOfWeek) {
     const m = moment();
     const target = this.getDayOfWeekIndex(dayName);
     if (this.prefixKeywords.last.has(prefix)) {
-      // Sunday is day 0 for moment: "previous week" would skip yesterday's.
-      if (target === 0) return m.subtract(m.day() || 7, "days");
-      return m.day(target).subtract(1, "week");
+      return m.subtract(((m.day() - target + 6) % 7) + 1, "days");
     }
     const weeks = this.prefixKeywords.next.has(prefix) ? 1 : 0;
     return this.weekdayInWeek(target, weeks, weekStartPreference);
@@ -1152,7 +1162,8 @@ export default class NLDParser {
   // LEVEL 4b: THE REST (chrono-node library, final fallback)
   // ============================================================
   private chronoFallback(selectedText: string, weekStartPreference: DayOfWeek): Date {
-    if (!this.chronos || this.chronos.length === 0) return new Date();
+    if (!selectedText.trim()) return new Date();
+    if (!this.chronos || this.chronos.length === 0) return new Date(NaN);
 
     // We use the "Best Score" technique to choose between EN and FR
     const weekStart = weekStartPreference === "locale-default" ? getLocaleWeekStart() : weekStartPreference;
@@ -1165,9 +1176,9 @@ export default class NLDParser {
       forwardDate: true
     } as ParsingOption);
     // chrono-node has no "last week"-style phrases for several languages.
-    // Nothing matched anywhere: fall back to the current date (documented
-    // contract of getParsedDate).
-    return chronoResult ?? this.tryPeriod(selectedText.trim())?.date.toDate() ?? new Date();
+    // Nothing matched anywhere: an invalid Date, so that callers can say so
+    // rather than silently use today.
+    return chronoResult ?? this.tryPeriod(selectedText.trim())?.date.toDate() ?? new Date(NaN);
   }
 
   /**

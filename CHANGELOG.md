@@ -6,10 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- Text that is not recognized as a date no longer inserts today's date: your text is left as it is and a message says it was not recognized (commands, autosuggest, date picker and URI handler). For other plugins, `parseDate()` then returns `"Invalid date"`.
+
 ### Fixed
 - Many phrases that were not understood, and silently gave today's date or a wrong one, now work: "last/next week, month, year" in Spanish, Portuguese, Japanese, Chinese and Korean; `letzten Montag`, `afgelopen maandag`, `el lunes pasado`, `lunes que viene`, `в прошлый понедельник`, `下個星期一`; "last/this/next week's Saturday" in Japanese (`先週の土曜日`) and Korean (`지난주 토요일`); and written dates in Chinese and Korean (`11月5日`, `11월 5일`).
 - Two-digit years: `5 novembre 26` means 2026. It was ignored in French, Dutch, Russian and Ukrainian, read as the day in Italian, and as the year 26 in Japanese.
-- `@last Sunday` typed on a Monday now gives yesterday, not the Sunday eight days earlier.
+- `@last <weekday>` now means the most recent one before today. On a Friday, `@last Monday` gives the Monday four days earlier, not the one of the previous week; "last week's Monday" phrasings (`先週の月曜日`, `지난주 월요일`, `上週一`) still mean the previous week.
+- `in 2 Monaten` on a 29 December gave 1 March instead of 28 February.
+- The `+15 minutes` / `-1 hour` "Time:" suggestions inserted the current time in French, Spanish, German, Portuguese, Japanese, Chinese and Korean.
 - `@next <weekday>` and `@this <weekday>` counted weeks from Sunday whatever the **Week start** setting said. With weeks starting on Monday, `@next Saturday` typed on a Sunday skipped a week, `@next Sunday` gave the Sunday of the current week, and `@this Sunday` gave a date in the past. "next" now always means that day in the following week, and "this" that day in the current week, in every language that recognizes the phrase.
 - `@samedi dernier` ("last Saturday") in French — and the same construction in Spanish, Italian, and Portuguese — resolved to the *next* Saturday instead of the previous one, the exact opposite of what it means. Root cause: our weekday-prefix regex only matched the word order "last Saturday" (modifier before the weekday); these languages postpose it instead ("Saturday" + "dernier"/"pasado"/"scorso"/"passado"), which never matched at all and silently fell through to the bare-weekday branch that ignores the modifier entirely. Fixed by adding a mirror suffix-order regex, tried as a fallback — the same prefix-or-suffix approach already used elsewhere in the parser for "last/next/this week/month/quarter/year". Also fixes the same issue for `hasTimeComponent()`, so e.g. `@samedi dernier à 15h` now keeps its time. English, German, Dutch, Russian, Ukrainian, Chinese, and Korean were already unaffected (their own word order already matched).
 

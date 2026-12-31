@@ -10,6 +10,7 @@ const dict = {
 
   notice_fallback_english: "Natural Language Dates: Initialisierung mit den ausgewählten Sprachen fehlgeschlagen. Englisch wird als Fallback verwendet.",
   notice_critical_error: "Natural Language Dates: Kritischer Fehler - Initialisierung des Parsers fehlgeschlagen. Bitte starte Obsidian neu.",
+  notice_unrecognized_date: "Natural Language Dates: „%{text}“ wurde nicht als Datum erkannt.",
 
   heading_main: "Daten in natürlicher Sprache",
   heading_parser_settings: "Parser-Einstellungen",

@@ -1,5 +1,5 @@
 import { App, Modal, Setting } from "obsidian";
-import { generateMarkdownLink, getLocaleWeekStart, validateMomentFormat, getActiveEditor } from "../utils";
+import { generateMarkdownLink, getLocaleWeekStart, validateMomentFormat, getActiveEditor, notifyUnrecognizedDate } from "../utils";
 import type NaturalLanguageDates from "../main";
 import { DEFAULT_SETTINGS } from "../settings";
 import t from "../lang/helper";
@@ -105,7 +105,7 @@ export default class DatePickerModal extends Modal {
         ? momentToFormat.format(formatToUse)
         : "";
 
-      if (insertAsLink) {
+      if (insertAsLink && parsedDateString) {
         parsedDateString = generateMarkdownLink(
           this.app,
           parsedDateString,
@@ -300,7 +300,12 @@ export default class DatePickerModal extends Modal {
         cls: "mod-cta",
         text: tUI("button_insert_date", lang),
       }).addEventListener("click", () => {
-        this.insertDate(getDateStr());
+        const dateStr = getDateStr();
+        if (!dateStr) {
+          notifyUnrecognizedDate(stripAliasSuffix(dateInput));
+          return;
+        }
+        this.insertDate(dateStr);
       });
     });
 
