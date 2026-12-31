@@ -1,0 +1,49 @@
+// Phrasings the translation dictionaries can't express: they are grammar, not
+// single words.
+
+// Leading article or preposition: "el lunes pasado", "в прошлый понедельник".
+export const LEADING_PARTICLE = /^(?:el|la|o|a|am|в|во|у)\s+/i;
+
+const CJK_ALIASES: Record<string, Record<string, string>> = {
+  "zh.hant": { "明年": "下年", "去年": "上年", "今年": "這年" },
+  ko: { "내년": "다음 년", "작년": "지난 년", "올해": "이번 년" },
+};
+
+export function applyAliases(text: string, languages: string[]): string {
+  for (const lang of languages) {
+    const alias = CJK_ALIASES[lang]?.[text];
+    if (alias) return alias;
+  }
+  return text;
+}
+
+export type NativePhrase =
+  | { kind: "weekday"; weekOffset: number; dayIndex: number } // Sunday = 0
+  | { kind: "date"; year: number | null; month: number; day: number };
+
+// "Last week's Saturday" is a weekday of the previous week, which is not the
+// same thing as "last Saturday".
+const WEEK_OF: { lang: string; pattern: RegExp; offsets: Record<string, number>; days: string }[] = [
+  { lang: "ja", pattern: /^(先週|今週|来週)の?([日月火水木金土])曜日?$/, offsets: { "先週": -1, "今週": 0, "来週": 1 }, days: "日月火水木金土" },
+  { lang: "ko", pattern: /^(지난|이번|다음)\s*주\s*([일월화수목금토])요일$/, offsets: { "지난": -1, "이번": 0, "다음": 1 }, days: "일월화수목금토" },
+];
+
+const CJK_DATES: { langs: string[]; pattern: RegExp }[] = [
+  { langs: ["ja", "zh.hant"], pattern: /^(?:(\d{2}|\d{4})年)?(\d{1,2})月(\d{1,2})[日号號]$/ },
+  { langs: ["ko"], pattern: /^(?:(\d{2}|\d{4})년\s*)?(\d{1,2})월\s*(\d{1,2})일$/ },
+];
+
+export function matchNativePhrase(text: string, languages: string[]): NativePhrase | null {
+  for (const { lang, pattern, offsets, days } of WEEK_OF) {
+    const m = languages.includes(lang) ? text.match(pattern) : null;
+    if (m) return { kind: "weekday", weekOffset: offsets[m[1]], dayIndex: days.indexOf(m[2]) };
+  }
+  for (const { langs, pattern } of CJK_DATES) {
+    const m = langs.some(l => languages.includes(l)) ? text.match(pattern) : null;
+    if (m) {
+      const year = m[1] ? Number(m[1].length === 2 ? `20${m[1]}` : m[1]) : null;
+      return { kind: "date", year, month: Number(m[2]), day: Number(m[3]) };
+    }
+  }
+  return null;
+}

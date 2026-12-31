@@ -7,11 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- Many phrases that were not understood, and silently gave today's date or a wrong one, now work: "last/next week, month, year" in Spanish, Portuguese, Japanese, Chinese and Korean; `letzten Montag`, `afgelopen maandag`, `el lunes pasado`, `lunes que viene`, `в прошлый понедельник`, `下個星期一`; "last/this/next week's Saturday" in Japanese (`先週の土曜日`) and Korean (`지난주 토요일`); and written dates in Chinese and Korean (`11月5日`, `11월 5일`).
+- Two-digit years: `5 novembre 26` means 2026. It was ignored in French, Dutch, Russian and Ukrainian, read as the day in Italian, and as the year 26 in Japanese.
+- `@last Sunday` typed on a Monday now gives yesterday, not the Sunday eight days earlier.
 - `@next <weekday>` and `@this <weekday>` counted weeks from Sunday whatever the **Week start** setting said. With weeks starting on Monday, `@next Saturday` typed on a Sunday skipped a week, `@next Sunday` gave the Sunday of the current week, and `@this Sunday` gave a date in the past. "next" now always means that day in the following week, and "this" that day in the current week, in every language that recognizes the phrase.
 - `@samedi dernier` ("last Saturday") in French — and the same construction in Spanish, Italian, and Portuguese — resolved to the *next* Saturday instead of the previous one, the exact opposite of what it means. Root cause: our weekday-prefix regex only matched the word order "last Saturday" (modifier before the weekday); these languages postpose it instead ("Saturday" + "dernier"/"pasado"/"scorso"/"passado"), which never matched at all and silently fell through to the bare-weekday branch that ignores the modifier entirely. Fixed by adding a mirror suffix-order regex, tried as a fallback — the same prefix-or-suffix approach already used elsewhere in the parser for "last/next/this week/month/quarter/year". Also fixes the same issue for `hasTimeComponent()`, so e.g. `@samedi dernier à 15h` now keeps its time. English, German, Dutch, Russian, Ukrainian, Chinese, and Korean were already unaffected (their own word order already matched).
-
-### Known limitations
-- Japanese's idiomatic "先週の土曜日" ("last week's Saturday", with the possessive particle の) still isn't recognized — a simple concatenation without the particle (e.g. "前土曜日") already works via the fix above, but the の-based phrase is a different grammatical construction that would need its own dedicated pattern. Not fixed here; tracked in [#72](https://github.com/Amato21/nldates-revived/issues/72).
 
 ## [0.9.92] - 2026-11-19
 

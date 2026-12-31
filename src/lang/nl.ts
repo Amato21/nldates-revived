@@ -5,8 +5,8 @@ const dict = {
   // "volgende"/"vorige" agree with common-gender ("de") nouns like "week"/"maand";
   // neuter ("het") nouns like "jaar"/"kwartaal" drop the final "-e" ("volgend jaar", not
   // "volgende jaar"), so both forms are listed here.
-  next: "volgende|volgend",
-  last: "vorige|vorig|laatste",
+  next: "volgende|volgend|komende|aankomende",
+  last: "vorige|vorig|laatste|afgelopen",
   this: "deze|dit",
   in: "over",
   sunday: "zondag",
