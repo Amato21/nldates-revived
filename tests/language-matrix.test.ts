@@ -66,20 +66,17 @@ const langs: Record<string, L> = {
 // type them. `KNOWN` lists what is currently wrong: those run as it.fails, so
 // fixing one turns the suite red until its entry is removed here.
 //
-// Two expectations are conventions still open for discussion, not settled
-// facts: "next <weekday>" = the nearest upcoming one, and a date without a
-// year = the nearest occurrence.
+// A date without a year means its next occurrence. "next <weekday>" = the
+// nearest upcoming one is still a convention open for discussion.
 const KNOWN = new Set<string>([
   "en last",
   "en next",
   "en this",
-  "en dBare",
   "fr last",
   "fr next",
   "fr this",
   "fr last(passé)",
   "fr dShort",
-  "fr dBare",
   "es last",
   "es next",
   "es this",
@@ -89,19 +86,16 @@ const KNOWN = new Set<string>([
   "es lweek",
   "es lmonth",
   "es lyear",
-  "es dBare",
   "it last",
   "it next",
   "it this",
   "it dShort",
-  "it dBare",
   "de last",
   "de next",
   "de this",
   "de last(letzter)",
   "de next(nächster)",
   "de in2mo",
-  "de dBare",
   "pt last",
   "pt next",
   "pt this",
@@ -109,25 +103,21 @@ const KNOWN = new Set<string>([
   "pt lweek",
   "pt lmonth",
   "pt lyear",
-  "pt dBare",
   "nl last",
   "nl next",
   "nl this",
   "nl last(afgelopen)",
   "nl next(komende)",
   "nl dShort",
-  "nl dBare",
   "ru last",
   "ru next",
   "ru this",
   "ru last(в прошлый X)",
   "ru dShort",
-  "ru dBare",
   "uk last",
   "uk next",
   "uk this",
   "uk dShort",
-  "uk dBare",
   "ja last",
   "ja next",
   "ja this",
@@ -138,7 +128,6 @@ const KNOWN = new Set<string>([
   "ja lmonth",
   "ja lyear",
   "ja dShort",
-  "ja dBare",
   "zh.hant last",
   "zh.hant next",
   "zh.hant this",
@@ -178,7 +167,7 @@ const EXPECTED: Record<string, string[]> = {
   nweek: ["GGGG-WW", "2027-01"], lweek: ["GGGG-WW", "2026-52"],
   nmonth: ["YYYY-MM", "2027-01"], lmonth: ["YYYY-MM", "2026-11"],
   nyear: ["YYYY", "2027"], lyear: ["YYYY", "2025"],
-  dFull: ["YYYY-MM-DD", "2025-11-05"], dShort: ["YYYY-MM-DD", "2026-11-05"], dBare: ["YYYY-MM-DD", "2026-11-05"],
+  dFull: ["YYYY-MM-DD", "2025-11-05"], dShort: ["YYYY-MM-DD", "2026-11-05"], dBare: ["YYYY-MM-DD", "2027-11-05"],
 };
 
 // Offset in days from reference weekday `r` to target weekday `t` (both 0 = Monday).
