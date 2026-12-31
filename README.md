@@ -26,7 +26,7 @@ Enable any combination in **Settings → Natural Language Dates → Language set
 
 You can enable several languages at once — the autosuggest and parser understand all of them simultaneously.
 
-Korean support (`오늘`, `내일`, `다음 주 월요일`, `3일 후`...) reuses vocabulary from [CreamNuts' nldates-obsidian-korean](https://github.com/CreamNuts/nldates-obsidian-korean) — many thanks for that work. As with the other "partially supported" languages, chrono-node has no Korean parser to fall back on, so some combined phrasings (e.g. a weekday together with a specific time, or date ranges) aren't recognized yet ([#40](https://github.com/Amato21/nldates-revived/issues/40)).
+Korean support (`오늘`, `내일`, `다음 주 월요일`, `3일 후`...) reuses vocabulary from [CreamNuts' nldates-obsidian-korean](https://github.com/CreamNuts/nldates-obsidian-korean) — many thanks for that work. chrono-node has no Korean parser to fall back on, so phrasings the plugin does not cover itself are reported as not recognized.
 
 ---
 
