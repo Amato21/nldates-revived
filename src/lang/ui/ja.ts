@@ -10,6 +10,7 @@ const dict = {
 
   notice_fallback_english: "Natural Language Dates: 選択した言語での初期化に失敗しました。英語をフォールバックとして使用します。",
   notice_critical_error: "Natural Language Dates: 重大なエラー - パーサーの初期化に失敗しました。Obsidianを再起動してください。",
+  notice_unrecognized_date: "Natural Language Dates: 「%{text}」は日付として認識できませんでした。",
 
   heading_main: "自然言語の日付",
   heading_parser_settings: "パーサー設定",

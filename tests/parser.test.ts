@@ -631,11 +631,11 @@ describe('NLDParser', () => {
         expect(moment(result).isSameOrAfter(moment(), 'day')).toBe(true);
       });
 
-      it("should parse 'last Monday' as Monday of the previous week", () => {
+      it("should parse 'last Monday' as the most recent Monday before today", () => {
         const result = parser.getParsedDate('last Monday', weekStartPreference);
         expect(moment(result).day()).toBe(1); // 1 = Monday
 
-        const expected = moment().day(1).subtract(1, 'week');
+        const expected = moment().subtract(((moment().day() + 5) % 7) + 1, 'days');
         expect(moment(result).isSame(expected, 'day')).toBe(true);
       });
 
@@ -746,13 +746,13 @@ describe('NLDParser', () => {
         expect(moment(result).hour()).toBe(15);
       });
 
-      it("should parse 'dernier Lundi' as Monday of the previous week", () => {
+      it("should parse 'dernier Lundi' as the most recent Monday before today", () => {
         const result = parser.getParsedDate('dernier Lundi', weekStartPreference);
         const resultMoment = moment(result);
         
         expect(resultMoment.day()).toBe(1); // Must be a Monday
 
-        const expected = moment().day(1).subtract(1, 'week');
+        const expected = moment().subtract(((moment().day() + 5) % 7) + 1, 'days');
         expect(resultMoment.isSame(expected, 'day')).toBe(true);
       });
     });
@@ -803,10 +803,10 @@ describe('NLDParser', () => {
         expect(moment(result).isSame(expected, 'day')).toBe(true);
       });
 
-      it("should parse 'последний Понедельник' as Monday of the previous week", () => {
+      it("should parse 'последний Понедельник' as the most recent Monday before today", () => {
         const result = parser.getParsedDate('последний Понедельник', weekStartPreference);
         expect(moment(result).day()).toBe(1); // Monday
-        const expected = moment().day(1).subtract(1, 'week');
+        const expected = moment().subtract(((moment().day() + 5) % 7) + 1, 'days');
         expect(moment(result).isSame(expected, 'day')).toBe(true);
       });
 
@@ -830,10 +830,10 @@ describe('NLDParser', () => {
         expect(moment(result).isSame(expected, 'day')).toBe(true);
       });
 
-      it("should parse 'останній Понеділок' as Monday of the previous week", () => {
+      it("should parse 'останній Понеділок' as the most recent Monday before today", () => {
         const result = parser.getParsedDate('останній Понеділок', weekStartPreference);
         expect(moment(result).day()).toBe(1); // Monday
-        const expected = moment().day(1).subtract(1, 'week');
+        const expected = moment().subtract(((moment().day() + 5) % 7) + 1, 'days');
         expect(moment(result).isSame(expected, 'day')).toBe(true);
       });
     });
@@ -869,10 +869,10 @@ describe('NLDParser', () => {
         expect(moment(result).isSame(expected, 'day')).toBe(true);
       });
 
-      it("should parse '지난 월요일' as Monday of the previous week", () => {
+      it("should parse '지난 월요일' as the most recent Monday before today", () => {
         const result = parser.getParsedDate('지난 월요일', weekStartPreference);
         expect(moment(result).day()).toBe(1); // Monday
-        const expected = moment().day(1).subtract(1, 'week');
+        const expected = moment().subtract(((moment().day() + 5) % 7) + 1, 'days');
         expect(moment(result).isSame(expected, 'day')).toBe(true);
       });
     });
@@ -1070,8 +1070,8 @@ describe('NLDParser', () => {
       expectSameDate(shortSimplified, moment(formal), 'day');
     });
 
-    it("should parse '上週一' and '上周一' as last Monday", () => {
-      const lastMonday = moment().day(1).subtract(1, 'week');
+    it("should parse '上週一' and '上周一' as Monday of the previous week", () => {
+      const lastMonday = moment().isoWeekday(1).subtract(1, 'week');
       expectSameDate(parser.getParsedDate('上週一', weekStartPreference), lastMonday, 'day');
       expectSameDate(parser.getParsedDate('上周一', weekStartPreference), lastMonday, 'day');
     });
@@ -1258,10 +1258,9 @@ describe('NLDParser', () => {
       expectSameDate(result, today, 'day');
     });
 
-    it("should return today for an invalid string", () => {
+    it("should return an invalid date for an unrecognized string", () => {
       const result = parser.getParsedDate('xyz123', weekStartPreference);
-      // If chrono-node fails, the parser returns today by default
-      expect(result).toBeInstanceOf(Date);
+      expect(moment(result).isValid()).toBe(false);
     });
 
     it("should handle 'next month'", () => {
@@ -1446,11 +1445,11 @@ describe('NLDParser', () => {
       expect(singleUseParser.getDayOfWeekIndex('not-a-real-day')).toBe(0);
     });
 
-    it("should fall back to today when chronos is empty (defensive, not reachable via real language configs)", () => {
+    it("should return an invalid date when chronos is empty (defensive, not reachable via real language configs)", () => {
       const singleUseParser: any = new NLDParser(['en']);
       singleUseParser.chronos = [];
       const result = singleUseParser.getParsedDate('totally unparseable garbage xyz', weekStartPreference);
-      expect(moment(result).isSame(moment(), 'day')).toBe(true);
+      expect(moment(result).isValid()).toBe(false);
     });
 
     it("should clear the cache when the day changes", () => {
@@ -2228,10 +2227,12 @@ describe('NLDParser', () => {
     };
 
     [...postposedLanguages, ...alreadyPrefixLanguages].forEach((lang) => {
-      it(`${lang}: "${phrasesByLanguage[lang]}" resolves to the previous Saturday, not the next one`, () => {
+      // Chinese 上星期六 names the Saturday of last week, not yesterday's.
+      const expected = lang === 'zh.hant' ? '2026-12-05' : '2026-12-12';
+      it(`${lang}: "${phrasesByLanguage[lang]}" resolves to a past Saturday, not the next one`, () => {
         const singleLangParser = new NLDParser([lang]);
         const result = singleLangParser.getParsedDate(phrasesByLanguage[lang], weekStartPreference);
-        expect(moment(result).format('YYYY-MM-DD')).toBe('2026-12-12');
+        expect(moment(result).format('YYYY-MM-DD')).toBe(expected);
       });
     });
 

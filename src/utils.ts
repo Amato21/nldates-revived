@@ -1,4 +1,4 @@
-import { App, Editor, EditorRange, EditorPosition, normalizePath, TFile, MarkdownView, Workspace } from "obsidian";
+import { App, Editor, EditorRange, EditorPosition, normalizePath, TFile, MarkdownView, Workspace, Notice } from "obsidian";
 import {
   createDailyNote,
   getAllDailyNotes,
@@ -8,7 +8,7 @@ import {
 import { DayOfWeek } from "./settings";
 import { DateFormatter } from "./date-formatter";
 import { TranslationCollector } from "./translation-collector";
-import { tUI } from "./lang/ui/helper";
+import { tUI, detectUILanguage } from "./lang/ui/helper";
 import moment from "./window-moment";
 
 // Type alias for Moment from the moment library bundled with Obsidian
@@ -409,4 +409,7 @@ export function describeError(e: unknown): string {
   if (e instanceof Error) return e.message;
   if (typeof e === "string") return e;
   return JSON.stringify(e);
+}
+export function notifyUnrecognizedDate(text: string): void {
+  new Notice(tUI("notice_unrecognized_date", detectUILanguage(), { text }), 5000);
 }

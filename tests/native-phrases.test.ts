@@ -21,7 +21,8 @@ describe("two-digit years and native phrasings", () => {
     ["5 novembre 15 heures", "2027-11-05"],
     ["el lunes que viene a las 15h", "2027-01-04"],
     // an impossible date is not silently rolled over to another one
-    ["26年2月30日", "2026-12-29"],
+    ["26年2月30日", "Invalid date"],
+    ["zzz", "Invalid date"],
   ])("%s -> %s", (text, expected) => {
     const parser = new NLDParser(ALL);
     expect(moment(parser.getParsedDate(text, "monday")).format("YYYY-MM-DD")).toBe(expected);

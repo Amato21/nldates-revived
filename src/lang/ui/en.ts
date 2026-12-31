@@ -23,6 +23,7 @@ const dict = {
   // Notices
   notice_fallback_english: "Natural Language Dates: Failed to initialize with selected languages. Using English as fallback.",
   notice_critical_error: "Natural Language Dates: Critical error - parser initialization failed. Please restart Obsidian.",
+  notice_unrecognized_date: "Natural Language Dates: \"%{text}\" was not recognized as a date.",
 
   // Settings tab headings
   heading_main: "Natural language dates",

@@ -10,6 +10,7 @@ const dict = {
 
   notice_fallback_english: "Natural Language Dates：使用所選語言初始化失敗，將改用英文作為備援。",
   notice_critical_error: "Natural Language Dates：發生嚴重錯誤 - 解析器初始化失敗，請重新啟動 Obsidian。",
+  notice_unrecognized_date: "Natural Language Dates: 無法將「%{text}」辨識為日期。",
 
   heading_main: "自然語言日期",
   heading_parser_settings: "解析器設定",

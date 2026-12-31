@@ -562,8 +562,15 @@ describe('DateSuggest', () => {
       const { logger } = await import('../src/logger');
       const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {});
       (suggest as any).context = undefined;
+      plugin.parseDate = vi.fn(() => ({ formattedString: '2024-01-02', date: moment('2024-01-02').toDate(), moment: moment('2024-01-02') }));
       suggest.selectSuggestion('tomorrow', {} as any);
       expect(errorSpy).toHaveBeenCalledWith('DateSuggest: context is undefined');
+      expect(mockEditor.replaceRange).not.toHaveBeenCalled();
+    });
+
+    it('keeps the typed text when the suggestion is not a date', () => {
+      plugin.parseDate = vi.fn(() => ({ formattedString: 'Invalid date', date: new Date(NaN), moment: moment.invalid() }));
+      selectWithContext('zzz');
       expect(mockEditor.replaceRange).not.toHaveBeenCalled();
     });
 
