@@ -5,7 +5,7 @@ import { TimeDetector } from "./time-detector";
 import { LRUCache } from "./lru-cache";
 import { TranslationCollector } from "./translation-collector";
 import moment from "./window-moment";
-import { LEADING_PARTICLE, applyAliases, matchNativePhrase } from "./native-phrases";
+import { LEADING_PARTICLE, WEEK_ARTICLE, applyAliases, matchNativePhrase, matchPostposedRange, parseClock } from "./native-phrases";
 
 import { DayOfWeek } from "./settings";
 import {
@@ -348,7 +348,7 @@ export default class NLDParser {
         'i'
       );
       this.regexRelativeCombinedSuffix = new RegExp(
-        `^\\s*(\\d+)\\s*(${timeUnitPattern})\\s*(?:${andPattern})\\s*(\\d+)\\s*(${timeUnitPattern})\\s*(?:${suffixPattern})\\s*$`,
+        `^\\s*(\\d+)\\s*(${timeUnitPattern})\\s*(?:${andPattern})?\\s*(\\d+)\\s*(${timeUnitPattern})\\s*(?:${suffixPattern})\\s*$`,
         'i'
       );
     } else {
@@ -541,6 +541,7 @@ export default class NLDParser {
       (nowWords.includes(text) || todayWords.includes(text) ? new Date() : null) ??
       this.tryPastExpressions(text, cleanedText) ??
       this.trySignedOffset(cleanedText) ??
+      this.tryDayAndTime(cleanedText, weekStartPreference) ??
       this.tryRelativeCalculation(cleanedText);
     if (volatileResult) return volatileResult;
 
@@ -598,6 +599,41 @@ export default class NLDParser {
       return moment().subtract(1, 'days').toDate();
     }
     return null;
+  }
+
+  // A day ("tomorrow", "next Friday") followed by a clock time or a delay
+  // ("in 3 minutes"). Both halves must be understood in full.
+  private tryDayAndTime(text: string, weekStartPreference: DayOfWeek): Date | null {
+    const atWords = this.tc.buildAlternationFor("at");
+    const leadingAt = new RegExp(`^(?:(?:${atWords}|a las|a la|às|as|alle|um|om|о|о\\.)(?=\\s|\\d)|の|,)\\s*`, "i");
+    for (let i = text.length - 1; i > 0; i--) {
+      const day = this.parseDayOnly(text.slice(0, i).trim().replace(/(?:の|,|에)$/, "").trim(), weekStartPreference);
+      if (!day) continue;
+      const rest = text.slice(i).trim();
+      const tail = rest.replace(leadingAt, "");
+
+      const clock = parseClock(tail, tail !== rest);
+      if (clock) {
+        return moment(day).hour(clock.hour).minute(clock.minute).second(0).millisecond(0).toDate();
+      }
+      // "daqui a 3 minutos" starts with what is also an "in" word, so both forms are tried
+      const later = this.tryRelativeCalculation(rest) ?? this.tryRelativeCalculation(tail);
+      const delay = later ? later.getTime() - Date.now() : NaN;
+      if (delay > 0 && delay < 24 * 60 * 60 * 1000) {
+        return new Date(day.getTime() + delay);
+      }
+    }
+    return null;
+  }
+
+  private parseDayOnly(text: string, weekStartPreference: DayOfWeek): Date | null {
+    if (!text) return null;
+    const phrase = this.normalize(text);
+    const lower = phrase.toLowerCase();
+    const isWeekday = [this.regexWeekday, this.regexWeekdaySuffix, this.regexWeekdayOnly].some(r => r.test(phrase));
+    return (lower === "" ? null : this.tryImmediateKeywords(lower))
+      ?? this.tryNativePhrase(phrase, weekStartPreference)
+      ?? (isWeekday ? this.tryWeekdays(phrase, weekStartPreference) : null);
   }
 
   // "+15 minutes", "-1 heure": what the "Time:" suggestions offer.
@@ -1142,7 +1178,7 @@ export default class NLDParser {
     const nextPattern = this.tc.buildAlternation(Array.from(this.prefixKeywords.next));
     const periodWordsAll = ['week', 'month', 'year'].flatMap(key => this.tc.collectWords(key));
     const periodPatternAll = this.tc.buildAlternation(periodWordsAll);
-    const nextDateMatch = cleanedText.match(new RegExp(`(${nextPattern})\\s*(${periodPatternAll})`, 'i'));
+    const nextDateMatch = cleanedText.match(new RegExp(`^${WEEK_ARTICLE}(${nextPattern})\\s*(${periodPatternAll})$`, 'i'));
     if (!nextDateMatch) return null;
 
     const period = nextDateMatch[2].toLowerCase();
@@ -1205,13 +1241,12 @@ export default class NLDParser {
   getParsedDateRange(selectedText: string, weekStartPreference: DayOfWeek): NLDRangeResult | null {
     // Check "from Monday to Friday"
     const rangeMatch = selectedText.match(this.regexDateRange);
-    if (rangeMatch) {
-      const startDayName = rangeMatch[1].toLowerCase();
-      const endDayName = rangeMatch[2].toLowerCase();
-      
+    const rangeDays: [number, number] | null = rangeMatch
+      ? [this.getDayOfWeekIndex(rangeMatch[1].toLowerCase()), this.getDayOfWeekIndex(rangeMatch[2].toLowerCase())]
+      : matchPostposedRange(selectedText.trim(), this.languages);
+    if (rangeDays) {
+      const [startDayIndex, endDayIndex] = rangeDays;
       const m = moment();
-      const startDayIndex = this.getDayOfWeekIndex(startDayName);
-      const endDayIndex = this.getDayOfWeekIndex(endDayName);
       
       // Find next start day
       const startMoment = moment().day(startDayIndex);
@@ -1263,11 +1298,11 @@ export default class NLDParser {
     const nextPattern = this.tc.buildAlternation(Array.from(this.prefixKeywords.next));
     const weekPatternAll = this.tc.buildAlternationFor('week');
     // First try "next week" pattern
-    let nextWeekMatch = selectedText.match(new RegExp(`(${nextPattern})\\s*(${weekPatternAll})`, 'i'));
+    let nextWeekMatch = selectedText.trim().match(new RegExp(`^${WEEK_ARTICLE}(${nextPattern})\\s*(${weekPatternAll})[!?.]*$`, 'i'));
     let periodIndex = 2; // Index of period in match array
     if (!nextWeekMatch) {
       // Try reverse pattern "week next" for languages like French
-      nextWeekMatch = selectedText.match(new RegExp(`(${weekPatternAll})\\s*(${nextPattern})`, 'i'));
+      nextWeekMatch = selectedText.trim().match(new RegExp(`^${WEEK_ARTICLE}(${weekPatternAll})\\s*(${nextPattern})[!?.]*$`, 'i'));
       if (nextWeekMatch) {
         periodIndex = 1; // Period is now at index 1
       }
@@ -1514,7 +1549,10 @@ export default class NLDParser {
    * ```
    */
   hasTimeComponent(text: string): boolean {
-    return this.timeDetector.hasTimeComponent(text);
+    // "le 15 du mois prochain" names a day, not a time
+    if (this.regexOrdinalOfMonth.test(text.trim())) return false;
+    return this.timeDetector.hasTimeComponent(text)
+      || this.tryDayAndTime(this.normalize(text.trim()), "locale-default") !== null;
   }
 
   // --- CACHE STATISTICS (FOR MONITORING) ---

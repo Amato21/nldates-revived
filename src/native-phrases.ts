@@ -49,3 +49,42 @@ export function matchNativePhrase(text: string, languages: string[]): NativePhra
   }
   return null;
 }
+
+// Article a "next week" phrase may start with.
+export const WEEK_ARTICLE = "(?:(?:in the|in der|en la|nella|the|la|le|el|il|a|o|der|die|de|na|на)\\s+)?";
+
+const AM = "上午|早上|凌晨|午前|오전|새벽|아침";
+const PM = "下午|晚上|午後|오후|저녁|밤";
+const CLOCK = new RegExp(
+  `^(${AM}|${PM})?\\s*(\\d{1,2})(?:\\s*(:|h|時|时|點|点|시)\\s*(\\d{2}|半|반)?\\s*(?:分|분)?)?\\s*(a\\.?m\\.?|p\\.?m\\.?|uhr|uur)?(?:에)?$`, "i");
+
+// "15:00", "15h30", "3pm", "下午3點", "오후 3시". A bare number counts only
+// when an "at" word preceded it ("alle 15").
+export function parseClock(text: string, afterAtWord: boolean): { hour: number; minute: number } | null {
+  const match = text.match(CLOCK);
+  if (!match) return null;
+  const [, period, hourText, separator, minuteText, suffix] = match;
+  if (!period && !separator && !suffix && !afterAtWord) return null;
+  let hour = Number(hourText);
+  const minute = minuteText === "半" || minuteText === "반" ? 30 : Number(minuteText ?? 0);
+  const marker = suffix?.toLowerCase() ?? "";
+  const isPm = marker.startsWith("p") || (!!period && PM.split("|").includes(period));
+  const isAm = marker.startsWith("a") || (!!period && AM.split("|").includes(period));
+  if (isPm && hour < 12) hour += 12;
+  if (isAm && hour === 12) hour = 0;
+  return hour < 24 && minute < 60 ? { hour, minute } : null;
+}
+
+// Japanese and Korean mark ranges after each day instead of before.
+const POSTPOSED_RANGES: { lang: string; pattern: RegExp; days: string }[] = [
+  { lang: "ja", pattern: /^([日月火水木金土])曜日?から\s*([日月火水木金土])曜日?まで$/, days: "日月火水木金土" },
+  { lang: "ko", pattern: /^([일월화수목금토])요일\s*부터\s*([일월화수목금토])요일\s*까지$/, days: "일월화수목금토" },
+];
+
+export function matchPostposedRange(text: string, languages: string[]): [number, number] | null {
+  for (const { lang, pattern, days } of POSTPOSED_RANGES) {
+    const m = languages.includes(lang) ? text.match(pattern) : null;
+    if (m) return [days.indexOf(m[1]), days.indexOf(m[2])];
+  }
+  return null;
+}
