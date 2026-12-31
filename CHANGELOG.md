@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.9.93] - 2026-12-31
+
 ### Changed
 - Text that is not recognized as a date no longer inserts today's date: your text is left as it is and a message says it was not recognized (commands, autosuggest, date picker and URI handler). For other plugins, `parseDate()` then returns `"Invalid date"`.
 
@@ -20,7 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `in 2 Monaten` on a 29 December gave 1 March instead of 28 February.
 - The `+15 minutes` / `-1 hour` "Time:" suggestions inserted the current time in French, Spanish, German, Portuguese, Japanese, Chinese and Korean.
 - `@next <weekday>` and `@this <weekday>` counted weeks from Sunday whatever the **Week start** setting said. With weeks starting on Monday, `@next Saturday` typed on a Sunday skipped a week, `@next Sunday` gave the Sunday of the current week, and `@this Sunday` gave a date in the past. "next" now always means that day in the following week, and "this" that day in the current week, in every language that recognizes the phrase.
-- `@samedi dernier` ("last Saturday") in French — and the same construction in Spanish, Italian, and Portuguese — resolved to the *next* Saturday instead of the previous one, the exact opposite of what it means. Root cause: our weekday-prefix regex only matched the word order "last Saturday" (modifier before the weekday); these languages postpose it instead ("Saturday" + "dernier"/"pasado"/"scorso"/"passado"), which never matched at all and silently fell through to the bare-weekday branch that ignores the modifier entirely. Fixed by adding a mirror suffix-order regex, tried as a fallback — the same prefix-or-suffix approach already used elsewhere in the parser for "last/next/this week/month/quarter/year". Also fixes the same issue for `hasTimeComponent()`, so e.g. `@samedi dernier à 15h` now keeps its time. English, German, Dutch, Russian, Ukrainian, Chinese, and Korean were already unaffected (their own word order already matched).
+- `@samedi dernier` ("last Saturday") and its Spanish, Italian and Portuguese equivalents gave the *next* Saturday instead of the previous one.
 
 ## [0.9.92] - 2026-11-19
 
