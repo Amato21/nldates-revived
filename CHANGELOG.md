@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- `@next <weekday>` and `@this <weekday>` counted weeks from Sunday whatever the **Week start** setting said. With weeks starting on Monday, `@next Saturday` typed on a Sunday skipped a week, `@next Sunday` gave the Sunday of the current week, and `@this Sunday` gave a date in the past. "next" now always means that day in the following week, and "this" that day in the current week, in every language that recognizes the phrase.
 - `@samedi dernier` ("last Saturday") in French — and the same construction in Spanish, Italian, and Portuguese — resolved to the *next* Saturday instead of the previous one, the exact opposite of what it means. Root cause: our weekday-prefix regex only matched the word order "last Saturday" (modifier before the weekday); these languages postpose it instead ("Saturday" + "dernier"/"pasado"/"scorso"/"passado"), which never matched at all and silently fell through to the bare-weekday branch that ignores the modifier entirely. Fixed by adding a mirror suffix-order regex, tried as a fallback — the same prefix-or-suffix approach already used elsewhere in the parser for "last/next/this week/month/quarter/year". Also fixes the same issue for `hasTimeComponent()`, so e.g. `@samedi dernier à 15h` now keeps its time. English, German, Dutch, Russian, Ukrainian, Chinese, and Korean were already unaffected (their own word order already matched).
 
 ### Known limitations
