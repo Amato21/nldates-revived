@@ -66,20 +66,16 @@ const langs: Record<string, L> = {
 // type them. `KNOWN` lists what is currently wrong: those run as it.fails, so
 // fixing one turns the suite red until its entry is removed here.
 //
-// A date without a year means its next occurrence. "next <weekday>" = the
-// nearest upcoming one is still a convention open for discussion.
+// Conventions: "this/next <weekday>" = that day in the current or following
+// week (week starting Monday here); "last <weekday>" = the most recent one
+// before today (still under discussion); a bare weekday = the nearest upcoming one; a date without a
+// year means its next occurrence.
 const KNOWN = new Set<string>([
   "en last",
-  "en next",
-  "en this",
   "fr last",
-  "fr next",
-  "fr this",
   "fr last(passé)",
   "fr dShort",
   "es last",
-  "es next",
-  "es this",
   "es last(el X pasado)",
   "es next(X que viene)",
   "es nweek",
@@ -87,50 +83,35 @@ const KNOWN = new Set<string>([
   "es lmonth",
   "es lyear",
   "it last",
-  "it next",
-  "it this",
   "it dShort",
   "de last",
-  "de next",
   "de this",
   "de last(letzter)",
-  "de next(nächster)",
   "de in2mo",
   "pt last",
-  "pt next",
-  "pt this",
   "pt nweek",
   "pt lweek",
   "pt lmonth",
   "pt lyear",
   "nl last",
-  "nl next",
-  "nl this",
   "nl last(afgelopen)",
   "nl next(komende)",
   "nl dShort",
   "ru last",
-  "ru next",
-  "ru this",
   "ru last(в прошлый X)",
   "ru dShort",
   "uk last",
-  "uk next",
-  "uk this",
   "uk dShort",
   "ja last",
   "ja next",
   "ja this",
   "ja last(前X)",
-  "ja next(次の)",
   "ja nweek",
   "ja lweek",
   "ja lmonth",
   "ja lyear",
   "ja dShort",
   "zh.hant last",
-  "zh.hant next",
-  "zh.hant this",
   "zh.hant last(上週X)",
   "zh.hant next(下個X)",
   "zh.hant nweek",
@@ -142,8 +123,6 @@ const KNOWN = new Set<string>([
   "zh.hant dShort",
   "zh.hant dBare",
   "ko last",
-  "ko next",
-  "ko this",
   "ko last(지난주 X)",
   "ko next(다음 주 X)",
   "ko nweek",
@@ -173,7 +152,7 @@ const EXPECTED: Record<string, string[]> = {
 // Offset in days from reference weekday `r` to target weekday `t` (both 0 = Monday).
 function expectedOffset(kind: string, r: number, t: number): number {
   if (kind.startsWith("last")) return -(((r - t + 6) % 7) + 1);
-  if (kind.startsWith("next")) return ((t - r + 6) % 7) + 1;
+  if (kind.startsWith("next")) return t - r + 7;
   if (kind === "this") return t - r;
   return (t - r + 7) % 7;
 }

@@ -565,7 +565,7 @@ export default class NLDParser {
     const result =
       this.tryImmediateKeywords(text) ??
       this.tryDateRangeShortcut(cleanedText) ??
-      this.tryWeekdays(cleanedText) ??
+      this.tryWeekdays(cleanedText, weekStartPreference) ??
       this.tryOrdinalOfMonth(cleanedText) ??
       this.tryLastDayOfMonth(cleanedText) ??
       this.tryWeekdayOfMonth(cleanedText) ??
@@ -809,10 +809,27 @@ export default class NLDParser {
     return startMoment.toDate();
   }
 
+  // "this <weekday>" is that day in the current week and "next <weekday>" the
+  // one in the following week, with weeks starting on the user's "Week start"
+  // setting (moment's day() alone always counts from Sunday).
+  private weekdayFromPrefix(prefix: string, dayName: string, weekStartPreference: DayOfWeek) {
+    const m = moment();
+    const target = this.getDayOfWeekIndex(dayName);
+    if (this.prefixKeywords.last.has(prefix)) {
+      return m.day(target).subtract(1, "week");
+    }
+    const weekStart = weekStartPreference === "locale-default" ? getLocaleWeekStart() : weekStartPreference;
+    const startIndex = this.getDayOfWeekIndex(weekStart as string);
+    const weeks = this.prefixKeywords.next.has(prefix) ? 1 : 0;
+    const daysIntoWeek = (m.day() - startIndex + 7) % 7;
+    const targetInWeek = (target - startIndex + 7) % 7;
+    return m.add(weeks * 7 + targetInWeek - daysIntoWeek, "days");
+  }
+
   // ============================================================
   // LEVEL 3: WEEKDAYS (next friday...)
   // ============================================================
-  private tryWeekdays(cleanedText: string): Date | null {
+  private tryWeekdays(cleanedText: string, weekStartPreference: DayOfWeek): Date | null {
     // First check "next Monday at 3pm", in either word order -- prefix-then-day
     // (English "next Monday"), or day-then-prefix for languages that postpose
     // it (French "lundi prochain"). Tried in this order since the suffix
@@ -829,17 +846,7 @@ export default class NLDParser {
       const dayName = weekWithTimeMatch.dayName.toLowerCase();
       const timePart = weekWithTimeMatch.timePart.trim();
 
-      const m = moment();
-      const dayIndex = this.getDayOfWeekIndex(dayName);
-
-      if (this.prefixKeywords.this.has(prefix)) {
-        m.day(dayIndex);
-      } else if (this.prefixKeywords.next.has(prefix)) {
-        m.add(1, 'weeks').day(dayIndex);
-      } else if (this.prefixKeywords.last.has(prefix)) {
-        // Pour "last/dernier <jour>", on cible toujours la semaine précédente
-        m.day(dayIndex).subtract(1, 'week');
-      }
+      const m = this.weekdayFromPrefix(prefix, dayName, weekStartPreference);
 
       // Parse time with chrono-node. getParsedDateResult returns null
       // (rather than a "now" placeholder) when nothing matched, so a time
@@ -868,17 +875,7 @@ export default class NLDParser {
       const prefix = weekMatch.prefix.toLowerCase();
       const dayName = weekMatch.dayName.toLowerCase();
 
-      const m = moment();
-      const dayIndex = this.getDayOfWeekIndex(dayName);
-
-      if (this.prefixKeywords.this.has(prefix)) {
-        m.day(dayIndex);
-      } else if (this.prefixKeywords.next.has(prefix)) {
-        m.add(1, 'weeks').day(dayIndex);
-      } else if (this.prefixKeywords.last.has(prefix)) {
-        // Pour "last/dernier <jour>", on cible toujours la semaine précédente
-        m.day(dayIndex).subtract(1, 'week');
-      }
+      const m = this.weekdayFromPrefix(prefix, dayName, weekStartPreference);
       return m.toDate();
     }
 
