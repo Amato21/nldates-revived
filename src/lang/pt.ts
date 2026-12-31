@@ -40,7 +40,7 @@ const dict = {
   and: "e",
   at: "às|as|à|a",
   from: "de|desde",
-  to: "até|ao|à",
+  to: "até|ao|à|a",
   of: "do|da|de",
   first: "primeiro|primeira",
 } as const;

@@ -13,6 +13,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Many phrases that were not understood, and silently gave today's date or a wrong one, now work: "last/next week, month, year" in Spanish, Portuguese, Japanese, Chinese and Korean; `letzten Montag`, `afgelopen maandag`, `el lunes pasado`, `lunes que viene`, `в прошлый понедельник`, `下個星期一`; "last/this/next week's Saturday" in Japanese (`先週の土曜日`) and Korean (`지난주 토요일`); and written dates in Chinese and Korean (`11月5日`, `11월 5일`).
 - Two-digit years: `5 novembre 26` means 2026. It was ignored in French, Dutch, Russian and Ukrainian, read as the day in Italian, and as the year 26 in Japanese.
 - `@last <weekday>` now means the most recent one before today. On a Friday, `@last Monday` gives the Monday four days earlier, not the one of the previous week; "last week's Monday" phrasings (`先週の月曜日`, `지난주 월요일`, `上週一`) still mean the previous week.
+- A day followed by a delay or a time now works in all 12 languages (`hoje em 3 minutos`, `今日3分後`, `明天下午3點`, `내일 15시`, `mañana a las 15h`, `venerdì prossimo alle 15`). `tomorrow in 2 hours` gave today's date, and the time was left out of `today in 3 minutes` ([#40](https://github.com/Amato21/nldates-revived/issues/40)).
+- Phrases containing "next" were mistaken for "next week" and inserted seven links, e.g. `le mois prochain` or `vendredi prochain à 15h`.
+- Weekday ranges in Japanese, Korean, Portuguese, Russian and Ukrainian.
+- `le 15 du mois prochain` added `00:00` to the date.
 - `in 2 Monaten` on a 29 December gave 1 March instead of 28 February.
 - The `+15 minutes` / `-1 hour` "Time:" suggestions inserted the current time in French, Spanish, German, Portuguese, Japanese, Chinese and Korean.
 - `@next <weekday>` and `@this <weekday>` counted weeks from Sunday whatever the **Week start** setting said. With weeks starting on Monday, `@next Saturday` typed on a Sunday skipped a week, `@next Sunday` gave the Sunday of the current week, and `@this Sunday` gave a date in the past. "next" now always means that day in the following week, and "this" that day in the current week, in every language that recognizes the phrase.
